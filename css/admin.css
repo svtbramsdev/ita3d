@@ -110,7 +110,7 @@ input[type="color"] { width: 46px; height: 40px; padding: 3px; border: 1px solid
 .tbl td input { min-width: 80px; }
 .tbl td, .tbl th { vertical-align: middle; }
 .sim { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-.sim .viewer { margin-top: 0; aspect-ratio: 1; grid-row: 1 / span 3; }
+.sim .viewer { margin-top: 0; aspect-ratio: 1; grid-row: 1 / span 5; }
 .sim-drop { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 320px); gap: 10px 16px; align-content: start; align-items: start; }
 @media (max-width: 600px) { .sim-drop { grid-template-columns: 1fr; } .sim .viewer { grid-row: auto; } }
 .num-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -146,7 +146,7 @@
     if (!E || st.origem !== "arquivo" || !st.analise || !st.material || !(st.qtd >= 1)) return null;
     return E.calcular(st.analise, {
       material: st.material, resolucao: st.resolucao, finalidade: st.finalidade,
-      esboco: st.esboco, multicor: st.modo === "multi", qtd: st.qtd, escala: st.escala
+      esboco: st.esboco, multicor: st.modo === "multi", cores: st.cores.length, qtd: st.qtd, escala: st.escala
     });
   }
 
@@ -301,7 +301,7 @@
       $("#est-peso").textContent = "≈ " + Math.max(1, Math.round(est.gramas)) + " g";
       $("#est-tempo").textContent = E.fmtTempo(est.segundos);
       $("#est-extra").textContent = est.multicor
-        ? "Multicor: já inclui um adicional pelas trocas de cor. O tempo extra das trocas depende do modelo."
+        ? "Multicor: já inclui o filamento e o tempo das trocas de cor (" + est.cores + " cores), estimados. O valor exato depende de quantas camadas usam cada cor."
         : "";
     }
   }

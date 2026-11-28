@@ -18,6 +18,12 @@ window.ItaEstimativa = (function () {
   const MAX_BYTES = 200 * 1024 * 1024;
   const P = () => window.PRECOS || {};
 
+  // Valores usados quando data/precos.js ainda não tem esses campos
+  const PADRAO = {
+    multicor: { adicional: 0.3, gramasPorTroca: 0.8, segundosPorTroca: 60, camadasComTroca: 0.5 },
+    ferro: { velocidade: 30, espacamento: 0.15 }
+  };
+
   const erro = (code, msg) => Object.assign(new Error(msg || code), { code });
 
   // ---------- Carregamento sob demanda do three.js ----------
@@ -175,8 +181,10 @@ window.ItaEstimativa = (function () {
     });
     if (!geoms.length) throw erro("vazio");
 
-    // Volume (soma de tetraedros com sinal), área e caixa
+    // Volume (soma de tetraedros com sinal), área e caixa.
+    // Também guarda as faces planas viradas para cima (para estimar o "passar ferro").
     let vol = 0, area = 0, tris = 0;
+    const planas = []; // [z, área, sentido da normal]
     const box = new THREE.Box3();
     for (const g of geoms) {
       const p = g.attributes.position.array;
@@ -187,13 +195,25 @@ window.ItaEstimativa = (function () {
         vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
         const ux = bx - ax, uy = by - ay, uz = bz - az;
         const vx = cx - ax, vy = cy - ay, vz = cz - az;
-        area += 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const n = Math.hypot(nx, ny, nz);
+        area += 0.5 * n;
+        if (n > 0 && Math.abs(nz) / n > 0.985) planas.push([(az + bz + cz) / 3, 0.5 * n, Math.sign(nz)]);
         tris++;
       }
       g.computeBoundingBox();
       box.union(g.boundingBox);
     }
+    // Se a malha veio com os triângulos "do avesso", o volume dá negativo: inverte o sentido
+    const sentido = vol < 0 ? -1 : 1;
     vol = Math.abs(vol);
+    let areaTopo = 0, areaTopoMax = 0;
+    for (const [z, a, sg] of planas) {
+      if (sg * sentido < 0) continue;            // virada para baixo
+      if (z <= box.min.z + 0.05) continue;       // a base não recebe ferro
+      areaTopo += a;
+      if (z >= box.max.z - 0.3) areaTopoMax += a; // só a superfície mais alta
+    }
     const size = box.getSize(new THREE.Vector3());
     const centro = box.getCenter(new THREE.Vector3());
     geoms.forEach((g) => {
@@ -205,6 +225,8 @@ window.ItaEstimativa = (function () {
     const resultado = {
       volume: vol,                      // mm³
       area: area,                       // mm²
+      areaTopo,                         // mm² de faces planas viradas para cima
+      areaTopoMax,                      // mm² só da superfície mais alta
       size: [size.x, size.y, size.z],   // mm (X, Y, altura)
       triangulos: tris,
       malhaSuspeita: vol < 1e-6 || vol > caixa * 1.02
@@ -219,7 +241,9 @@ window.ItaEstimativa = (function () {
   }
 
   // ---------- Fórmula ----------
-  //  opts: { material, resolucao, finalidade, esboco, multicor, qtd, escala }
+  //  opts: { material, resolucao, finalidade, esboco, multicor, cores, ferro, qtd, escala }
+  //  cores: quantas cores no multicor (2 se não informar)
+  //  ferro: "nenhum" | "topo" (só a superfície mais alta) | "todas" (todas as faces de cima)
   function calcular(a, o) {
     const p = P();
     const m = (p.materiais || {})[o.material];
@@ -237,28 +261,51 @@ window.ItaEstimativa = (function () {
 
     const fluxo = p.fluxo[resKey] * m.fatorVelocidade;
     const camadas = Math.ceil(H / p.camadas[resKey]);
-    const segPeca = vMat / fluxo + camadas * p.segundosPorCamada;
+    const mc = Object.assign({}, PADRAO.multicor, p.multicor);
+    const fe = Object.assign({}, PADRAO.ferro, p.ferro);
+
+    // Passar ferro: o bico passa de novo sobre as faces de cima, devagar e com linhas bem juntas
+    let areaFerro = 0;
+    if (o.ferro === "topo" || o.ferro === "todas") {
+      const medida = o.ferro === "todas" ? a.areaTopo : a.areaTopoMax;
+      areaFerro = (medida != null ? medida : a.size[0] * a.size[1] * 0.6) * s * s;
+    }
+    const segFerro = areaFerro / Math.max(0.1, fe.velocidade * fe.espacamento);
+
+    const segPeca = vMat / fluxo + camadas * p.segundosPorCamada + segFerro;
+
+    // Multicor: em parte das camadas o AMS troca de cor (cores − 1) vezes. Cada troca
+    // gasta filamento na limpeza (purga + torre) e tempo. As peças da mesma mesa
+    // dividem as mesmas trocas, então isso conta uma vez por pedido.
+    const cores = o.multicor ? Math.max(2, Math.round(o.cores || 2)) : 1;
+    const trocas = cores > 1 ? Math.round(camadas * mc.camadasComTroca * (cores - 1)) : 0;
+    const gPurga = trocas * mc.gramasPorTroca;
+    const segTrocas = trocas * mc.segundosPorTroca;
 
     const qtd = Math.max(1, o.qtd || 1);
-    const segundos = segPeca * qtd + p.segundosPreparo;
-    const custoFil = (gramas / 1000) * m.precoKg;
-    const custoMaq = (segPeca / 3600) * p.precoHora;
+    const segundos = segPeca * qtd + segTrocas + p.segundosPreparo;
+    const custoFil = (gramas / 1000) * m.precoKg * qtd + (gPurga / 1000) * m.precoKg;
+    const custoMaq = (segPeca / 3600) * p.precoHora * qtd + (segTrocas / 3600) * p.precoHora;
     const custo = custoFil + custoMaq;
-    let unit = custo * p.margem;
-    if (o.multicor) unit *= 1 + p.multicor.adicional;
-    const preco = Math.max(p.precoMinimo, unit * qtd + p.taxaFixa);
+    let base = custo * p.margem;
+    if (cores > 1) base *= 1 + mc.adicional;
+    const preco = Math.max(p.precoMinimo, base + p.taxaFixa);
 
     return {
-      gramas: gramas * qtd,
+      gramas: gramas * qtd + gPurga,
       segundos,
       preco,
       min: Math.max(p.precoMinimo, Math.floor(preco * p.faixa[0])),
       max: Math.ceil(preco * p.faixa[1]),
       // Custo de fabricação (filamento + hora de máquina), sem margem nem taxa fixa
-      custoFilamento: custoFil * qtd,
-      custoMaquina: custoMaq * qtd,
-      custo: custo * qtd,
-      multicor: !!o.multicor
+      custoFilamento: custoFil,
+      custoMaquina: custoMaq,
+      custo,
+      cores,
+      trocas,
+      gramasPurga: gPurga,
+      segundosFerro: segFerro * qtd,
+      multicor: cores > 1
     };
   }
 
@@ -269,6 +316,7 @@ window.ItaEstimativa = (function () {
   }
 
   return {
+    PADRAO,
     suportado: (ext) => SUPORTADOS.includes(ext),
     analisar,
     calcular,
