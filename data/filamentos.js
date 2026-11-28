@@ -55,7 +55,7 @@ window.FILAMENTOS = [
     "material": "PLA",
     "cor": "Preto",
     "hex": "#1d1d1f",
-    "emEstoque": false
+    "emEstoque": true
   },
   {
     "id": "pla-branco",
@@ -83,14 +83,14 @@ window.FILAMENTOS = [
     "material": "PLA",
     "cor": "Azul",
     "hex": "#1f4fbf",
-    "emEstoque": false
+    "emEstoque": true
   },
   {
     "id": "pla-laranja",
     "material": "PLA",
     "cor": "Laranja",
     "hex": "#f26b1d",
-    "emEstoque": false
+    "emEstoque": true
   },
   {
     "id": "petg-preto",
