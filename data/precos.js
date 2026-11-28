@@ -49,9 +49,9 @@ window.PRECOS = {
   ],
   "multicor": {
     "adicional": 0.25,
-    "gramasPorTroca": 0.5,
+    "gramasPorTroca": 1.2,
     "segundosPorTroca": 50,
-    "camadasComTroca": 0.05
+    "camadasComTroca": 0.1
   },
   "camadas": {
     "alta": 0.12,
