@@ -30,7 +30,7 @@
   const saved = {};    // última versão salva (JSON) de cada arquivo
   let uploads = [];    // fotos para enviar: { path, blob }
   const previews = {}; // path -> URL temporária da foto nova
-  let tab = "pedidos", filtroPed = "ativos", simStats = null, simMat = "PLA", simNome = "", simCliente = false, simCores = 1, simFerro = "nenhum", busy = false;
+  let tab = "pedidos", filtroPed = "ativos", simStats = null, simMat = "PLA", simNome = "", simCliente = false, simCores = 1, simFerro = "nenhum", simTrocas = "", busy = false;
 
   // ---------- Utilidades ----------
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -295,7 +295,13 @@
     if (el.id === "sim-file" && e.type === "change") return simCarregar(el.files[0]);
     if (el.id === "sim-mat") { simMat = el.value; return simAtualizar(); }
     if (el.id === "sim-cliente") { simCliente = el.checked; return simAtualizar(); }
-    if (el.id === "sim-cores") { simCores = +el.value || 1; return simAtualizar(); }
+    if (el.id === "sim-cores") {
+      simCores = +el.value || 1;
+      const t = $("#sim-trocas-fld");
+      if (t) t.hidden = simCores < 2;
+      return simAtualizar();
+    }
+    if (el.id === "sim-trocas") { simTrocas = el.value.trim(); return simAtualizar(); }
     if (el.id === "sim-ferro") { simFerro = el.value; return simAtualizar(); }
     const p = el.dataset.f;
     if (!p) return;
@@ -577,6 +583,9 @@
         '<div class="sim"><div class="sim-drop"><div class="viewer" id="sim-viewer"><div class="viewer-msg" id="sim-msg">' + (simStats ? "Carregue de novo para ver em 3D" : "Nenhum arquivo") + "</div></div>" +
         '<input type="file" id="sim-file" accept=".stl,.3mf,.obj"><label class="fld"><span>Material</span><select id="sim-mat">' + matSel + "</select></label>" +
           '<label class="fld"><span>Cores</span><select id="sim-cores">' + corSel + "</select></label>" +
+          '<label class="fld" id="sim-trocas-fld"' + (simCores < 2 ? " hidden" : "") + '><span>Trocas de cor (do Bambu Studio)</span>' +
+            '<input type="number" id="sim-trocas" min="0" step="1" inputmode="numeric" placeholder="vazio = estimar" value="' + E(simTrocas) + '">' +
+            "<small>“Filament change times” depois de fatiar. Vale para todas as linhas.</small></label>" +
           '<label class="fld"><span>Passar ferro</span><select id="sim-ferro">' + ferroSel + "</select></label>" +
           '<label class="toggle" title="Visão para o cliente"><input type="checkbox" id="sim-cliente"' + (simCliente ? " checked" : "") + '><span>Visão para o cliente (esconde custo e lucro, para tirar print)</span></label></div>' +
         '<div id="sim-out"><div class="empty">Escolha um arquivo STL, 3MF ou OBJ.</div></div></div></section>' +
@@ -652,7 +661,7 @@
     window.PRECOS = D.precos.PRECOS;
     const Est = window.ItaEstimativa, s = simStats.size;
     const linha = (res, fin, esboco, rotulo) => {
-      const r = Est.calcular(simStats, { material: simMat, resolucao: res, finalidade: fin, esboco, multicor: simCores > 1, cores: simCores, ferro: simFerro, qtd: 1, escala: 100 });
+      const r = Est.calcular(simStats, { material: simMat, resolucao: res, finalidade: fin, esboco, multicor: simCores > 1, cores: simCores, trocas: simTrocas === "" ? null : +simTrocas, ferro: simFerro, qtd: 1, escala: 100 });
       if (!r) return "";
       if (simCliente) {
         return "<tr><th>" + rotulo + '</th><td class="num-cell">' + Math.round(r.gramas) + ' g</td><td class="num-cell">' +

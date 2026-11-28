@@ -243,6 +243,7 @@ window.ItaEstimativa = (function () {
   // ---------- Fórmula ----------
   //  opts: { material, resolucao, finalidade, esboco, multicor, cores, ferro, qtd, escala }
   //  cores: quantas cores no multicor (2 se não informar)
+  //  trocas: número de trocas de cor já conhecido (do Bambu Studio); se vier, substitui a estimativa
   //  ferro: "nenhum" | "topo" (só a superfície mais alta) | "todas" (todas as faces de cima)
   function calcular(a, o) {
     const p = P();
@@ -278,7 +279,10 @@ window.ItaEstimativa = (function () {
     // gasta filamento na limpeza (purga + torre) e tempo. As peças da mesma mesa
     // dividem as mesmas trocas, então isso conta uma vez por pedido.
     const cores = o.multicor ? Math.max(2, Math.round(o.cores || 2)) : 1;
-    const trocas = cores > 1 ? Math.round(camadas * mc.camadasComTroca * (cores - 1)) : 0;
+    const trocasInformadas = o.trocas != null && o.trocas !== "" && isFinite(o.trocas) && +o.trocas >= 0;
+    const trocas = cores <= 1 ? 0
+      : trocasInformadas ? Math.round(+o.trocas)
+      : Math.round(camadas * mc.camadasComTroca * (cores - 1));
     const gPurga = trocas * mc.gramasPorTroca;
     const segTrocas = trocas * mc.segundosPorTroca;
 
