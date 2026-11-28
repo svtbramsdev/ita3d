@@ -40,7 +40,7 @@ window.PRECOS = {
     }
   },
   "precoHora": 1.5,
-  "margem": 1.6,
+  "margem": 1.3,
   "taxaFixa": 4,
   "precoMinimo": 0,
   "faixa": [
