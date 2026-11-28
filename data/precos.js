@@ -41,14 +41,17 @@ window.PRECOS = {
   },
   "precoHora": 1.5,
   "margem": 1.3,
-  "taxaFixa": 4,
+  "taxaFixa": 3,
   "precoMinimo": 0,
   "faixa": [
     0.8,
     1.05
   ],
   "multicor": {
-    "adicional": 0.3
+    "adicional": 0.25,
+    "gramasPorTroca": 0.5,
+    "segundosPorTroca": 50,
+    "camadasComTroca": 0.05
   },
   "camadas": {
     "alta": 0.12,
@@ -78,6 +81,10 @@ window.PRECOS = {
       "preenchimento": 0.1
     }
   },
-  "mesa": 256
+  "mesa": 256,
+  "ferro": {
+    "velocidade": 20,
+    "espacamento": 0.15
+  }
 };
 
