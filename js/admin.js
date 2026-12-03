@@ -30,7 +30,7 @@
   const saved = {};    // última versão salva (JSON) de cada arquivo
   let uploads = [];    // fotos para enviar: { path, blob }
   const previews = {}; // path -> URL temporária da foto nova
-  let tab = "pedidos", filtroPed = "ativos", simStats = null, simMat = "PLA", simNome = "", simCliente = false, simCores = 1, simFerro = "nenhum", simTrocas = "", simTabela = "bambu", busy = false;
+  let tab = "pedidos", filtroPed = "ativos", simStats = null, simMat = "PLA", simNome = "", simCliente = false, simCores = 1, simFerro = "nenhum", simTrocas = "", busy = false;
 
   // ---------- Utilidades ----------
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -187,11 +187,7 @@
     D.config.CONFIG.fila = D.config.CONFIG.fila || {};
     // campos novos do multicor e do passar ferro (arquivos antigos não têm)
     const pad = (window.ItaEstimativa && window.ItaEstimativa.PADRAO) || {};
-    ["multicor", "ferro", "bambu"].forEach((k) => { P[k] = Object.assign({}, pad[k], P[k]); });
-    const vz = (window.ItaEstimativa && window.ItaEstimativa.VAZAO_PADRAO) || {};
-    Object.keys(P.materiais).forEach((k) => {
-      if (P.materiais[k].vazaoMax == null) P.materiais[k].vazaoMax = vz[k] || 12;
-    });
+    ["multicor", "ferro"].forEach((k) => { P[k] = Object.assign({}, pad[k], P[k]); });
   }
   async function carregarTudo() {
     for (const id of Object.keys(FILES)) {
@@ -305,7 +301,6 @@
       if (t) t.hidden = simCores < 2;
       return simAtualizar();
     }
-    if (el.id === "sim-tabela") { simTabela = el.value; return simAtualizar(); }
     if (el.id === "sim-trocas") { simTrocas = el.value.trim(); return simAtualizar(); }
     if (el.id === "sim-ferro") { simFerro = el.value; return simAtualizar(); }
     const p = el.dataset.f;
@@ -572,8 +567,7 @@
     const b = "precos.PRECOS", P = D.precos.PRECOS, mats = Object.keys(P.materiais || {});
     const linhaMat = mats.map((k) => "<tr><th>" + E(k) + "</th><td>" + comUnidade(num(b + ".materiais." + k + ".precoKg", 'min="0"'), "R$/kg") +
       "</td><td>" + comUnidade(num(b + ".materiais." + k + ".densidade", 'min="0"'), "g/cm³") +
-      "</td><td>" + comUnidade(num(b + ".materiais." + k + ".fatorVelocidade", 'min="0.1"'), "× PLA") +
-      "</td><td>" + comUnidade(num(b + ".materiais." + k + ".vazaoMax", 'min="0.5"'), "mm³/s") + "</td></tr>").join("");
+      "</td><td>" + comUnidade(num(b + ".materiais." + k + ".fatorVelocidade", 'min="0.1"'), "× PLA") + "</td></tr>").join("");
     const linhaRes = RES.map(([k, n]) => "<tr><th>" + n + "</th><td>" + comUnidade(num(b + ".camadas." + k, 'min="0.04"'), "mm") +
       "</td><td>" + comUnidade(num(b + ".fluxo." + k, 'min="0.5"'), "mm³/s") + "</td></tr>").join("");
     const linhaQual = QUAL.map(([k, n]) => "<tr><th>" + n + "</th><td>" + comUnidade(num(b + ".qualidade." + k + ".paredes", 'min="1" step="1"'), "paredes") +
@@ -588,9 +582,6 @@
         '<p class="hint">Carregue um STL que você já fatiou no Bambu Studio e compare. Os valores mudam na hora enquanto você ajusta os campos abaixo.</p>' +
         '<div class="sim"><div class="sim-drop"><div class="viewer" id="sim-viewer"><div class="viewer-msg" id="sim-msg">' + (simStats ? "Carregue de novo para ver em 3D" : "Nenhum arquivo") + "</div></div>" +
         '<input type="file" id="sim-file" accept=".stl,.3mf,.obj"><label class="fld"><span>Material</span><select id="sim-mat">' + matSel + "</select></label>" +
-          '<label class="fld"><span>Qualidade</span><select id="sim-tabela">' +
-            '<option value="bambu"' + (simTabela === "bambu" ? " selected" : "") + ">Perfis do Bambu Studio</option>" +
-            '<option value="site"' + (simTabela === "site" ? " selected" : "") + ">Opções do site (o que o cliente vê)</option></select></label>" +
           '<label class="fld"><span>Cores</span><select id="sim-cores">' + corSel + "</select></label>" +
           '<label class="fld" id="sim-trocas-fld"' + (simCores < 2 ? " hidden" : "") + '><span>Trocas de cor (do Bambu Studio)</span>' +
             '<input type="number" id="sim-trocas" min="0" step="1" inputmode="numeric" placeholder="vazio = estimar" value="' + E(simTrocas) + '">' +
@@ -620,13 +611,12 @@
           fld("Velocidade do ferro", comUnidade(num(b + ".ferro.velocidade", 'min="1"'), "mm/s"), "", "Bambu Studio: 30") +
           fld("Espaçamento do ferro", comUnidade(num(b + ".ferro.espacamento", 'min="0.05"'), "mm"), "", "Bambu Studio: 0,15") +
         "</div></section>" +
-      '<section class="card"><h2>Filamento</h2><div class="tbl"><table><thead><tr><th>Material</th><th>Preço do rolo</th><th>Densidade</th><th>Velocidade (site)</th><th>Vazão máx. (perfis Bambu)</th></tr></thead><tbody>' + linhaMat + "</tbody></table></div></section>" +
+      '<section class="card"><h2>Filamento</h2><div class="tbl"><table><thead><tr><th>Material</th><th>Preço do rolo</th><th>Densidade</th><th>Velocidade</th></tr></thead><tbody>' + linhaMat + "</tbody></table></div></section>" +
       '<section class="card"><h2>Tempo</h2><p class="hint">Se o site estima menos tempo que o Bambu Studio, diminua a velocidade (mm³/s) daquela resolução.</p>' +
         '<div class="tbl"><table><thead><tr><th>Resolução</th><th>Altura da camada</th><th>Velocidade média</th></tr></thead><tbody>' + linhaRes + "</tbody></table></div>" +
         '<div class="form-grid" style="margin-top:14px">' +
           fld("Extra por camada", comUnidade(num(b + ".segundosPorCamada", 'min="0"'), "s")) +
           fld("Aquecimento e calibração", comUnidade(num(b + ".segundosPreparo", 'min="0"'), "s")) +
-          fld("Aproveitamento (perfis Bambu)", pct(b + ".bambu.eficiencia"), "", "Se o perfil 0.20mm Standard der menos tempo que o Bambu Studio, diminua") +
           fld("Largura da linha", comUnidade(num(b + ".larguraLinha", 'min="0.1"'), "mm")) +
           fld("Suportes e extras", comUnidade(num(b + ".fatorSuporte", 'min="1"'), "×"), "", "1,1 = +10% de material") +
           fld("Tamanho da mesa", comUnidade(num(b + ".mesa", 'min="50" step="1"'), "mm")) +
@@ -670,8 +660,8 @@
     if (!out || !simStats) return;
     window.PRECOS = D.precos.PRECOS;
     const Est = window.ItaEstimativa, s = simStats.size;
-    const linha = (res, fin, esboco, rotulo, perfil) => {
-      const r = Est.calcular(simStats, { perfil, material: simMat, resolucao: res, finalidade: fin, esboco, multicor: simCores > 1, cores: simCores, trocas: simTrocas === "" ? null : +simTrocas, ferro: simFerro, qtd: 1, escala: 100 });
+    const linha = (res, fin, esboco, rotulo) => {
+      const r = Est.calcular(simStats, { material: simMat, resolucao: res, finalidade: fin, esboco, multicor: simCores > 1, cores: simCores, trocas: simTrocas === "" ? null : +simTrocas, ferro: simFerro, qtd: 1, escala: 100 });
       if (!r) return "";
       if (simCliente) {
         return "<tr><th>" + rotulo + '</th><td class="num-cell">' + Math.round(r.gramas) + ' g</td><td class="num-cell">' +
@@ -686,12 +676,8 @@
         '</td><td class="num-cell ' + (lucro >= 0 ? "lucro" : "prejuizo") + '">' + U.brl(lucro) + '<div class="meta">' + pctLucro + "% do preço</div></td></tr>";
     };
     let rows = "";
-    if (simTabela === "bambu") {
-      Est.PERFIS.forEach((pf) => { rows += linha(null, null, false, E(pf.nome), pf.id); });
-    } else {
-      RES.forEach(([rk, rn]) => QUAL.slice(0, 2).forEach(([qk, qn]) => { rows += linha(rk, qk, false, rn + " · " + qn); }));
-      rows += linha("baixa", "ornamental", true, "Esboço");
-    }
+    RES.forEach(([rk, rn]) => QUAL.slice(0, 2).forEach(([qk, qn]) => { rows += linha(rk, qk, false, rn + " · " + qn); }));
+    rows += linha("baixa", "ornamental", true, "Esboço");
     const medidas = s.map((x) => Math.round(x)).join(" × ") + " mm";
     const extras = (simCores > 1 ? " · " + simCores + " cores" : "") + (simFerro !== "nenhum" ? " · " + (simCliente ? "superfície de cima alisada" : "ferro: " + FERRO.find((f) => f[0] === simFerro)[1].toLowerCase()) : "");
     if (simCliente) {
@@ -699,7 +685,7 @@
       out.innerHTML = '<div class="orcamento"><div class="orc-head"><img src="images/logo/marca.svg?v=2" alt="" width="40" height="40"><div><strong>Orçamento · ' + E(loja) + "</strong>" +
         '<div class="meta">' + (simNome ? E(simNome) + " · " : "") + medidas + " · " + E(simMat) + extras + "</div></div></div>" +
         '<div class="tbl"><table><thead><tr><th>Qualidade</th><th>Filamento</th><th>Tempo de impressão</th><th>Preço</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-        '<p class="meta" style="margin:8px 0 0">Valores para 1 unidade. ' + (simTabela === "bambu" ? "O número é a altura de cada camada: quanto menor, mais liso o acabamento e mais demorada a impressão. Strength: paredes e preenchimento reforçados para uso." : "Ornamental: peça decorativa, mais leve. Funcional: paredes e preenchimento reforçados para uso.") + ' O prazo de entrega é combinado pelo WhatsApp.</p></div>';
+        '<p class="meta" style="margin:8px 0 0">Valores para 1 unidade. Ornamental: peça decorativa, mais leve. Funcional: paredes e preenchimento reforçados para uso. O prazo de entrega é combinado pelo WhatsApp.</p></div>';
       return;
     }
     out.innerHTML = '<p class="meta" style="margin:0 0 8px">' + s.map((x) => x.toFixed(1).replace(".", ",")).join(" × ") + " mm · " +

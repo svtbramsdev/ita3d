@@ -21,27 +21,8 @@ window.ItaEstimativa = (function () {
   // Valores usados quando data/precos.js ainda não tem esses campos
   const PADRAO = {
     multicor: { adicional: 0.3, gramasPorTroca: 0.8, segundosPorTroca: 60, camadasComTroca: 0.5 },
-    ferro: { velocidade: 30, espacamento: 0.15 },
-    bambu: { eficiencia: 0.55 }
+    ferro: { velocidade: 30, espacamento: 0.15 }
   };
-
-  // Perfis de qualidade do Bambu Studio para a A1 com bico 0,4 (copiados dos arquivos
-  // "@BBL A1" do próprio Bambu Studio). h = altura da camada, paredes, preenchimento,
-  // camadas sólidas de cima/baixo e as velocidades (mm/s) de cada parte.
-  const PERFIS = [
-    { id: "0.08xf", nome: "0.08mm Extra Fine", h: 0.08, paredes: 2, preench: 0.15, topo: 9, topoEsp: 0.8, base: 7, vExt: 200, vInt: 350, vInf: 450, vSol: 350, vTopo: 200 },
-    { id: "0.08hq", nome: "0.08mm High Quality", h: 0.08, paredes: 2, preench: 0.15, topo: 9, topoEsp: 0.8, base: 7, vExt: 60, vInt: 120, vInf: 150, vSol: 150, vTopo: 150 },
-    { id: "0.12f", nome: "0.12mm Fine", h: 0.12, paredes: 2, preench: 0.15, topo: 5, topoEsp: 0.6, base: 5, vExt: 200, vInt: 350, vInf: 430, vSol: 350, vTopo: 200 },
-    { id: "0.12hq", nome: "0.12mm High Quality", h: 0.12, paredes: 2, preench: 0.15, topo: 5, topoEsp: 0.6, base: 5, vExt: 60, vInt: 150, vInf: 180, vSol: 180, vTopo: 150 },
-    { id: "0.16o", nome: "0.16mm Optimal", h: 0.16, paredes: 2, preench: 0.15, topo: 6, topoEsp: 1.0, base: 4, vExt: 200, vInt: 300, vInf: 330, vSol: 300, vTopo: 200 },
-    { id: "0.16hq", nome: "0.16mm High Quality", h: 0.16, paredes: 2, preench: 0.15, topo: 6, topoEsp: 1.0, base: 4, vExt: 60, vInt: 150, vInf: 200, vSol: 200, vTopo: 150 },
-    { id: "0.20s", nome: "0.20mm Standard", h: 0.2, paredes: 2, preench: 0.15, topo: 5, topoEsp: 1.0, base: 3, vExt: 200, vInt: 300, vInf: 270, vSol: 250, vTopo: 200 },
-    { id: "0.20st", nome: "0.20mm Strength", h: 0.2, paredes: 6, preench: 0.25, topo: 5, topoEsp: 1.0, base: 3, vExt: 60, vInt: 300, vInf: 270, vSol: 250, vTopo: 200 },
-    { id: "0.24d", nome: "0.24mm Draft", h: 0.24, paredes: 2, preench: 0.15, topo: 4, topoEsp: 1.0, base: 3, vExt: 200, vInt: 230, vInf: 230, vSol: 230, vTopo: 200 },
-    { id: "0.28xd", nome: "0.28mm Extra Draft", h: 0.28, paredes: 2, preench: 0.15, topo: 4, topoEsp: 1.0, base: 3, vExt: 200, vInt: 200, vInf: 200, vSol: 200, vTopo: 200 }
-  ];
-  // Vazão máxima (mm³/s) dos filamentos genéricos do Bambu Studio na A1
-  const VAZAO_PADRAO = { PLA: 12, PETG: 8, TPU: 3.2 };
 
   const erro = (code, msg) => Object.assign(new Error(msg || code), { code });
 
@@ -226,9 +207,9 @@ window.ItaEstimativa = (function () {
     // Se a malha veio com os triângulos "do avesso", o volume dá negativo: inverte o sentido
     const sentido = vol < 0 ? -1 : 1;
     vol = Math.abs(vol);
-    let areaTopo = 0, areaTopoMax = 0, areaBaixo = 0;
+    let areaTopo = 0, areaTopoMax = 0;
     for (const [z, a, sg] of planas) {
-      if (sg * sentido < 0) { areaBaixo += a; continue; } // virada para baixo (inclui a base)
+      if (sg * sentido < 0) continue;            // virada para baixo
       if (z <= box.min.z + 0.05) continue;       // a base não recebe ferro
       areaTopo += a;
       if (z >= box.max.z - 0.3) areaTopoMax += a; // só a superfície mais alta
@@ -246,7 +227,6 @@ window.ItaEstimativa = (function () {
       area: area,                       // mm²
       areaTopo,                         // mm² de faces planas viradas para cima
       areaTopoMax,                      // mm² só da superfície mais alta
-      areaBaixo,                        // mm² de faces planas viradas para baixo (base incluída)
       size: [size.x, size.y, size.z],   // mm (X, Y, altura)
       triangulos: tris,
       malhaSuspeita: vol < 1e-6 || vol > caixa * 1.02
@@ -261,8 +241,7 @@ window.ItaEstimativa = (function () {
   }
 
   // ---------- Fórmula ----------
-  //  opts: { material, resolucao, finalidade, esboco, multicor, cores, ferro, qtd, escala, perfil }
-  //  perfil: id de um perfil do Bambu Studio (PERFIS); se vier, ignora resolução/finalidade
+  //  opts: { material, resolucao, finalidade, esboco, multicor, cores, ferro, qtd, escala }
   //  cores: quantas cores no multicor (2 se não informar)
   //  trocas: número de trocas de cor já conhecido (do Bambu Studio); se vier, substitui a estimativa
   //  ferro: "nenhum" | "topo" (só a superfície mais alta) | "todas" (todas as faces de cima)
@@ -274,44 +253,15 @@ window.ItaEstimativa = (function () {
     const V = a.volume * s * s * s;
     const A = a.area * s * s;
     const H = a.size[2] * s;
-    const pf = o.perfil ? PERFIS.find((x) => x.id === o.perfil) : null;
-    let vMat, segExtrusao, camadas;
+    const resKey = o.esboco ? "baixa" : o.resolucao;
+    const q = p.qualidade[o.esboco ? "esboco" : o.finalidade];
 
-    if (pf) {
-      // Perfil do Bambu Studio: separa paredes, camadas sólidas (cima/baixo) e preenchimento,
-      // e cada parte anda na velocidade do perfil, limitada pela vazão máxima do filamento.
-      const h = pf.h;
-      camadas = Math.ceil(H / h);
-      const temFaces = a.areaTopo != null && a.areaBaixo != null;
-      const aTopo = (temFaces ? a.areaTopo : a.size[0] * a.size[1] * 0.6) * s * s;
-      const aBaixo = (temFaces ? a.areaBaixo : a.size[0] * a.size[1] * 0.6) * s * s;
-      const aLado = Math.max(0, A - aTopo - aBaixo);
-      const espParede = 0.42 + (pf.paredes - 1) * 0.45;
-      const espTopo = Math.max(pf.topo, Math.ceil(pf.topoEsp / h - 1e-9)) * h;
-      const espBaixo = pf.base * h;
-      const vParede = Math.min(V, aLado * espParede);
-      const vTopo = Math.min(V - vParede, aTopo * espTopo);
-      const vBaixo = Math.min(V - vParede - vTopo, aBaixo * espBaixo);
-      const vInf = Math.max(0, V - vParede - vTopo - vBaixo) * pf.preench;
-
-      const bb = Object.assign({}, PADRAO.bambu, p.bambu);
-      const vazao = +m.vazaoMax || VAZAO_PADRAO[o.material] || 12;
-      const taxa = (vel, larg) => Math.max(0.1, bb.eficiencia * Math.min(vel * h * larg, vazao)); // mm³/s
-      const tParede = vParede * (1 / pf.paredes / taxa(pf.vExt, 0.42) + (pf.paredes - 1) / pf.paredes / taxa(pf.vInt, 0.45));
-      const tSolido = vTopo / taxa(pf.vTopo, 0.42) + vBaixo / taxa(pf.vSol, 0.42);
-      const tInf = vInf / taxa(pf.vInf, 0.45);
-
-      vMat = (vParede + vTopo + vBaixo + vInf) * p.fatorSuporte;
-      segExtrusao = (tParede + tSolido + tInf) * p.fatorSuporte;
-    } else {
-      const resKey = o.esboco ? "baixa" : o.resolucao;
-      const q = p.qualidade[o.esboco ? "esboco" : o.finalidade];
-      const casca = Math.min(V, A * q.paredes * p.larguraLinha);
-      vMat = (casca + (V - casca) * q.preenchimento) * p.fatorSuporte; // mm³ por peça
-      segExtrusao = vMat / (p.fluxo[resKey] * m.fatorVelocidade);
-      camadas = Math.ceil(H / p.camadas[resKey]);
-    }
+    const casca = Math.min(V, A * q.paredes * p.larguraLinha);
+    const vMat = (casca + (V - casca) * q.preenchimento) * p.fatorSuporte; // mm³ por peça
     const gramas = (vMat / 1000) * m.densidade;
+
+    const fluxo = p.fluxo[resKey] * m.fatorVelocidade;
+    const camadas = Math.ceil(H / p.camadas[resKey]);
     const mc = Object.assign({}, PADRAO.multicor, p.multicor);
     const fe = Object.assign({}, PADRAO.ferro, p.ferro);
 
@@ -323,7 +273,7 @@ window.ItaEstimativa = (function () {
     }
     const segFerro = areaFerro / Math.max(0.1, fe.velocidade * fe.espacamento);
 
-    const segPeca = segExtrusao + camadas * p.segundosPorCamada + segFerro;
+    const segPeca = vMat / fluxo + camadas * p.segundosPorCamada + segFerro;
 
     // Multicor: em parte das camadas o AMS troca de cor (cores − 1) vezes. Cada troca
     // gasta filamento na limpeza (purga + torre) e tempo. As peças da mesma mesa
@@ -371,8 +321,6 @@ window.ItaEstimativa = (function () {
 
   return {
     PADRAO,
-    PERFIS,
-    VAZAO_PADRAO,
     suportado: (ext) => SUPORTADOS.includes(ext),
     analisar,
     calcular,
